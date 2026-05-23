@@ -1,0 +1,413 @@
+# AI-Based Resume-Driven Interview & Assessment Platform
+
+## Project Overview
+
+We are developing an AI-powered recruitment and assessment platform that automatically generates interview and aptitude questions based on a candidate’s uploaded resume, selected interview type, and job role.
+
+The platform helps companies automate technical hiring, conduct online assessments, evaluate candidate skills, and reduce manual interviewer effort.
+
+The system analyzes resumes to identify:
+
+* Skills
+* Technologies
+* Experience
+* Projects
+* Certifications
+* Education
+* Keywords
+
+Using AI, the platform dynamically generates personalized interview questions and assessments.
+
+---
+
+# Core Features
+
+## Candidate Workflow
+
+1. Candidate uploads resume (PDF/DOCX)
+2. AI extracts skills and experience
+3. Candidate selects interview type:
+
+   * Technical Round
+   * Aptitude Round
+   * Coding Round
+   * HR Round
+4. AI generates questions automatically
+5. Candidate attends online assessment
+6. System evaluates answers and generates reports
+
+---
+
+# AI Question Generation
+
+## Technical Round
+
+AI generates:
+
+* MCQs
+* Coding questions
+* Scenario-based questions
+* Subjective technical questions
+
+Questions are generated based on:
+
+* Resume skills
+* Job description
+* Candidate experience level
+
+Example:
+If resume contains React.js, Node.js, Python, and SQL, the system generates:
+
+* React interview questions
+* Backend API questions
+* Python coding problems
+* Database-related questions
+
+---
+
+## Aptitude Round
+
+AI generates:
+
+* Logical reasoning
+* Quantitative aptitude
+* Verbal ability
+* Problem-solving questions
+
+Difficulty levels:
+
+* Easy
+* Medium
+* Hard
+
+---
+
+# Online Assessment Features
+
+* Exam timer
+* Fullscreen mode
+* Webcam monitoring
+* Tab-switch detection
+* Auto-save answers
+* Randomized questions
+* Auto submission
+* Anti-cheating controls
+
+---
+
+# AI Evaluation Features
+
+The system evaluates:
+
+* Objective answers
+* Coding test cases
+* Technical responses
+* Candidate performance
+
+Generated outputs:
+
+* Scores
+* Skill analysis
+* Performance reports
+* AI recommendations
+
+---
+
+# Recommended Technology Stack
+
+## Frontend
+
+* Next.js
+* React.js
+* Tailwind CSS
+* Redux Toolkit or Zustand
+* shadcn/ui
+
+## Backend
+
+* Node.js with Express.js
+  OR
+* Next.js API Routes
+
+## Database
+
+* PostgreSQL (recommended)
+* MySQL (alternative)
+
+## AI Integration
+
+* OpenAI API
+* Gemini API
+* Claude API
+
+Used for:
+
+* Resume parsing
+* Question generation
+* Answer evaluation
+
+## Resume Parsing Libraries
+
+* pdf-parse
+* mammoth (DOCX parsing)
+
+## File Storage
+
+* Firebase Storage
+  OR
+* AWS S3
+
+## Real-Time Features
+
+* Socket.IO
+
+## Coding Compiler Integration
+
+* Judge0 API
+
+Supported languages:
+
+* Python
+* Java
+* C++
+* JavaScript
+
+---
+
+# AI Proctoring Features
+
+The platform should support:
+
+* Face detection
+* Multiple face detection
+* Webcam monitoring
+* Copy/paste blocking
+* Tab-switch tracking
+
+Recommended technologies:
+
+* TensorFlow.js
+* MediaPipe
+* Browser APIs
+
+---
+
+# System Modules
+
+## Admin Panel
+
+Admin can:
+
+* Create job roles
+* Schedule assessments
+* Manage candidates
+* Monitor live exams
+* Generate reports
+* Shortlist candidates
+
+Dashboard includes:
+
+* Candidate analytics
+* Exam analytics
+* AI reports
+* Monitoring tools
+
+---
+
+## Candidate Panel
+
+Candidates can:
+
+* Upload resumes
+* Attend assessments
+* View results
+* Track application status
+
+---
+
+## AI Engine
+
+Responsibilities:
+
+* Resume analysis
+* Skill extraction
+* Question generation
+* Difficulty adjustment
+* Answer evaluation
+
+---
+
+## Assessment Engine
+
+Responsibilities:
+
+* Timer management
+* Question randomization
+* Auto-save
+* Scoring system
+* Anti-cheating mechanisms
+
+---
+
+## Reporting System
+
+Generate:
+
+* Scorecards
+* Skill-gap analysis
+* Performance reports
+* Candidate comparison reports
+
+Export support:
+
+* DOC
+* PDF
+
+---
+
+# Website Structure
+
+## Public Pages
+
+* Home
+* About Us
+* Features
+* Pricing
+* Contact
+
+## Candidate Pages
+
+* Dashboard
+* Resume Upload
+* Interview Selection
+* Assessment Page
+* Results Page
+
+## Admin Pages
+
+* Admin Dashboard
+* Candidate Management
+* Job Management
+* Reports
+* AI Monitoring
+
+---
+
+# Database Structure
+
+## Users
+
+* id
+* name
+* email
+* role
+
+## Candidates
+
+* user_id
+* resume_url
+* skills
+* experience
+
+## Jobs
+
+* title
+* description
+* requirements
+
+## Assessments
+
+* candidate_id
+* round_type
+* score
+
+## Questions
+
+* type
+* difficulty
+* generated_by_ai
+
+---
+
+# Deployment Recommendations
+
+## Frontend Hosting
+
+* [Vercel](https://vercel.com?utm_source=chatgpt.com)
+
+## Backend Hosting
+
+* [Render](https://render.com?utm_source=chatgpt.com)
+* [Railway](https://railway.app?utm_source=chatgpt.com)
+
+## Database Hosting
+
+* [Supabase](https://supabase.com?utm_source=chatgpt.com)
+
+## Storage
+
+* [Firebase](https://firebase.google.com?utm_source=chatgpt.com)
+
+---
+
+# Development Phases
+
+## Phase 1
+
+* Resume upload
+* Resume parsing
+* Basic dashboard
+
+## Phase 2
+
+* AI-generated questions
+* Technical rounds
+* Aptitude rounds
+
+## Phase 3
+
+* Coding assessments
+* AI evaluation
+* Reports
+
+## Phase 4
+
+* AI proctoring
+* Video monitoring
+* Advanced analytics
+
+---
+
+# Future Enhancements
+
+* AI voice interviews
+* AI video analysis
+* Adaptive testing
+* Automatic job matching
+* Communication analysis
+
+---
+
+# Final Vision
+
+The platform should function as an intelligent AI-powered recruitment system capable of automating resume analysis, technical interviews, aptitude testing, coding assessments, and candidate evaluation.
+
+Main goals:
+
+* Improve hiring efficiency
+* Reduce manual effort
+* Generate personalized assessments
+* Scale recruitment operations
+* Provide intelligent hiring insights
+
+---
+
+# Suggested Project Name
+
+* JobWay Tech Assessments
+
+---
+
+# Professional Summary
+
+“An AI-powered resume-driven interview and assessment platform that automatically generates technical, coding, and aptitude interview rounds based on candidate profiles, enabling scalable and intelligent hiring automation.”

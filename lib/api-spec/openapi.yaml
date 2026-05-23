@@ -1,22 +1,33 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: JobWay Tech Assessments API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: candidates
+    description: Candidate management
+  - name: jobs
+    description: Job role management
+  - name: assessments
+    description: Assessment management
+  - name: questions
+    description: AI question generation
+  - name: results
+    description: Assessment results
+  - name: dashboard
+    description: Dashboard analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +35,445 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /candidates:
+    get:
+      operationId: listCandidates
+      tags: [candidates]
+      summary: List all candidates
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of candidates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Candidate"
+    post:
+      operationId: createCandidate
+      tags: [candidates]
+      summary: Register a new candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateInput"
+      responses:
+        "201":
+          description: Candidate created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+
+  /candidates/{id}:
+    get:
+      operationId: getCandidate
+      tags: [candidates]
+      summary: Get a candidate by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Candidate details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+    patch:
+      operationId: updateCandidate
+      tags: [candidates]
+      summary: Update a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidateUpdate"
+      responses:
+        "200":
+          description: Updated candidate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+    delete:
+      operationId: deleteCandidate
+      tags: [candidates]
+      summary: Delete a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /candidates/{id}/resume:
+    post:
+      operationId: uploadResume
+      tags: [candidates]
+      summary: Upload and parse resume for a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResumeUpload"
+      responses:
+        "200":
+          description: Parsed resume data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParsedResume"
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List all job roles
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+    post:
+      operationId: createJob
+      tags: [jobs]
+      summary: Create a new job role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobInput"
+      responses:
+        "201":
+          description: Job created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a job by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Job details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+    patch:
+      operationId: updateJob
+      tags: [jobs]
+      summary: Update a job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobUpdate"
+      responses:
+        "200":
+          description: Updated job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+    delete:
+      operationId: deleteJob
+      tags: [jobs]
+      summary: Delete a job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /assessments:
+    get:
+      operationId: listAssessments
+      tags: [assessments]
+      summary: List assessments
+      parameters:
+        - name: candidateId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of assessments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Assessment"
+    post:
+      operationId: createAssessment
+      tags: [assessments]
+      summary: Schedule a new assessment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssessmentInput"
+      responses:
+        "201":
+          description: Assessment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+
+  /assessments/{id}:
+    get:
+      operationId: getAssessment
+      tags: [assessments]
+      summary: Get an assessment with its questions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Assessment details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentDetail"
+    patch:
+      operationId: updateAssessment
+      tags: [assessments]
+      summary: Update assessment status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssessmentUpdate"
+      responses:
+        "200":
+          description: Updated assessment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assessment"
+
+  /assessments/{id}/submit:
+    post:
+      operationId: submitAssessment
+      tags: [assessments]
+      summary: Submit assessment answers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerSubmission"
+      responses:
+        "200":
+          description: Submission result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentResult"
+
+  /assessments/{id}/result:
+    get:
+      operationId: getAssessmentResult
+      tags: [results]
+      summary: Get assessment result and report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Result details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentResult"
+
+  /questions/generate:
+    post:
+      operationId: generateQuestions
+      tags: [questions]
+      summary: Generate AI questions for an assessment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionGenerationRequest"
+      responses:
+        "200":
+          description: Generated questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Question"
+
+  /questions:
+    get:
+      operationId: listQuestions
+      tags: [questions]
+      summary: List questions for an assessment
+      parameters:
+        - name: assessmentId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Question"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get admin dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/candidate-stats/{candidateId}:
+    get:
+      operationId: getCandidateStats
+      tags: [dashboard]
+      summary: Get candidate dashboard statistics
+      parameters:
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Candidate stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateStats"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent platform activity
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /dashboard/skill-breakdown:
+    get:
+      operationId: getSkillBreakdown
+      tags: [dashboard]
+      summary: Get skill distribution across candidates
+      responses:
+        "200":
+          description: Skill breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkillCount"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +481,434 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    Candidate:
+      type: object
+      required: [id, name, email, status, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+        resumeUrl:
+          type: ["string", "null"]
+        skills:
+          type: array
+          items:
+            type: string
+        experience:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [pending, active, completed, shortlisted, rejected]
+        createdAt:
+          type: string
+
+    CandidateInput:
+      type: object
+      required: [name, email]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+
+    CandidateUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+
+    ResumeUpload:
+      type: object
+      required: [fileName, fileContent]
+      properties:
+        fileName:
+          type: string
+        fileContent:
+          type: string
+          description: Base64 encoded file content
+
+    ParsedResume:
+      type: object
+      required: [skills, experience, education]
+      properties:
+        skills:
+          type: array
+          items:
+            type: string
+        experience:
+          type: integer
+        education:
+          type: array
+          items:
+            type: string
+        certifications:
+          type: array
+          items:
+            type: string
+        projects:
+          type: array
+          items:
+            type: string
+        technologies:
+          type: array
+          items:
+            type: string
+        summary:
+          type: string
+
+    Job:
+      type: object
+      required: [id, title, description, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: array
+          items:
+            type: string
+        department:
+          type: ["string", "null"]
+        level:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+
+    JobInput:
+      type: object
+      required: [title, description]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: array
+          items:
+            type: string
+        department:
+          type: string
+        level:
+          type: string
+
+    JobUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        requirements:
+          type: array
+          items:
+            type: string
+        department:
+          type: string
+        level:
+          type: string
+        isActive:
+          type: boolean
+
+    Assessment:
+      type: object
+      required: [id, candidateId, jobId, roundType, status, createdAt]
+      properties:
+        id:
+          type: integer
+        candidateId:
+          type: integer
+        jobId:
+          type: integer
+        roundType:
+          type: string
+          enum: [technical, aptitude, coding, hr]
+        status:
+          type: string
+          enum: [scheduled, in_progress, completed, cancelled]
+        score:
+          type: ["integer", "null"]
+        duration:
+          type: ["integer", "null"]
+        scheduledAt:
+          type: ["string", "null"]
+        completedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        candidateName:
+          type: ["string", "null"]
+        jobTitle:
+          type: ["string", "null"]
+
+    AssessmentInput:
+      type: object
+      required: [candidateId, jobId, roundType]
+      properties:
+        candidateId:
+          type: integer
+        jobId:
+          type: integer
+        roundType:
+          type: string
+          enum: [technical, aptitude, coding, hr]
+        duration:
+          type: integer
+        scheduledAt:
+          type: string
+
+    AssessmentUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+        score:
+          type: integer
+
+    AssessmentDetail:
+      type: object
+      required: [id, candidateId, jobId, roundType, status, createdAt, questions]
+      properties:
+        id:
+          type: integer
+        candidateId:
+          type: integer
+        jobId:
+          type: integer
+        roundType:
+          type: string
+        status:
+          type: string
+        score:
+          type: ["integer", "null"]
+        duration:
+          type: ["integer", "null"]
+        scheduledAt:
+          type: ["string", "null"]
+        completedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        candidateName:
+          type: ["string", "null"]
+        jobTitle:
+          type: ["string", "null"]
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+
+    AnswerSubmission:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Answer"
+
+    Answer:
+      type: object
+      required: [questionId, answer]
+      properties:
+        questionId:
+          type: integer
+        answer:
+          type: string
+
+    AssessmentResult:
+      type: object
+      required: [assessmentId, score, totalQuestions, correctAnswers, grade]
+      properties:
+        assessmentId:
+          type: integer
+        score:
+          type: integer
+        totalQuestions:
+          type: integer
+        correctAnswers:
+          type: integer
+        grade:
+          type: string
+        skillAnalysis:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkillScore"
+        recommendations:
+          type: array
+          items:
+            type: string
+        timeSpent:
+          type: ["integer", "null"]
+        completedAt:
+          type: ["string", "null"]
+
+    SkillScore:
+      type: object
+      required: [skill, score, maxScore]
+      properties:
+        skill:
+          type: string
+        score:
+          type: integer
+        maxScore:
+          type: integer
+
+    Question:
+      type: object
+      required: [id, assessmentId, type, difficulty, questionText]
+      properties:
+        id:
+          type: integer
+        assessmentId:
+          type: integer
+        type:
+          type: string
+          enum: [mcq, coding, subjective, scenario]
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        questionText:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        correctAnswer:
+          type: ["string", "null"]
+        topic:
+          type: ["string", "null"]
+        points:
+          type: integer
+
+    QuestionGenerationRequest:
+      type: object
+      required: [assessmentId, skills, roundType, count]
+      properties:
+        assessmentId:
+          type: integer
+        skills:
+          type: array
+          items:
+            type: string
+        roundType:
+          type: string
+          enum: [technical, aptitude, coding, hr]
+        count:
+          type: integer
+        difficulty:
+          type: string
+          enum: [easy, medium, hard, mixed]
+        jobDescription:
+          type: string
+
+    DashboardStats:
+      type: object
+      required: [totalCandidates, totalJobs, totalAssessments, completedAssessments, shortlisted, averageScore]
+      properties:
+        totalCandidates:
+          type: integer
+        totalJobs:
+          type: integer
+        totalAssessments:
+          type: integer
+        completedAssessments:
+          type: integer
+        shortlisted:
+          type: integer
+        averageScore:
+          type: integer
+        assessmentsByRound:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoundCount"
+        recentTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+
+    CandidateStats:
+      type: object
+      required: [totalAssessments, completedAssessments, averageScore, bestScore]
+      properties:
+        totalAssessments:
+          type: integer
+        completedAssessments:
+          type: integer
+        averageScore:
+          type: integer
+        bestScore:
+          type: integer
+        skillStrengths:
+          type: array
+          items:
+            type: string
+        skillGaps:
+          type: array
+          items:
+            type: string
+
+    ActivityItem:
+      type: object
+      required: [id, type, description, timestamp]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        description:
+          type: string
+        timestamp:
+          type: string
+        candidateName:
+          type: ["string", "null"]
+
+    SkillCount:
+      type: object
+      required: [skill, count]
+      properties:
+        skill:
+          type: string
+        count:
+          type: integer
+
+    RoundCount:
+      type: object
+      required: [round, count]
+      properties:
+        round:
+          type: string
+        count:
+          type: integer
+
+    TrendPoint:
+      type: object
+      required: [date, count]
+      properties:
+        date:
+          type: string
+        count:
+          type: integer
