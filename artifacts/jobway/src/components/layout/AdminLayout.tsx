@@ -7,8 +7,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
+import { useAdminNotifications } from "@/hooks/use-admin-notifications";
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
+  useAdminNotifications();
   const [location] = useLocation();
 
   const navItems = [

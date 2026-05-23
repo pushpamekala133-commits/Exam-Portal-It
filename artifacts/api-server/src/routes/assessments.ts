@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { assessmentsTable, candidatesTable, jobsTable, questionsTable, activityTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import { broadcast } from "../notifications";
 import {
   ListAssessmentsQueryParams,
   CreateAssessmentBody,
@@ -169,6 +170,14 @@ router.post("/assessments/:id/submit", async (req, res) => {
     type: "assessment_completed",
     description: `Assessment completed with score ${score}%`,
     candidateName: candidate?.name ?? null,
+  });
+
+  broadcast({
+    type: "assessment_submitted",
+    candidateName: candidate?.name ?? "A candidate",
+    detail: `Scored ${score}% (${grade}) on ${assessment?.roundType ?? "assessment"}`,
+    timestamp: new Date().toISOString(),
+    meta: { assessmentId: params.data.id, score, grade },
   });
 
   return res.json({

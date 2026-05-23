@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { candidatesTable, activityTable } from "@workspace/db";
 import { eq, ilike, or } from "drizzle-orm";
+import { broadcast } from "../notifications";
 import {
   ListCandidatesQueryParams,
   CreateCandidateBody,
@@ -88,6 +89,16 @@ router.patch("/candidates/:id", async (req, res) => {
     .returning();
 
   if (!updated) return res.status(404).json({ error: "Not found" });
+
+  if (body.data.status === "shortlisted") {
+    broadcast({
+      type: "candidate_shortlisted",
+      candidateName: updated.name,
+      detail: `Shortlisted for ${updated.role ?? "a role"}`,
+      timestamp: new Date().toISOString(),
+      meta: { candidateId: updated.id },
+    });
+  }
 
   return res.json({ ...updated, skills: updated.skills ?? [], createdAt: updated.createdAt.toISOString() });
 });
