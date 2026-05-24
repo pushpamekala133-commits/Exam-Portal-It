@@ -21,14 +21,28 @@ const router = Router();
 
 async function extractTextFromFile(fileName: string, buffer: Buffer): Promise<string> {
   const lower = fileName.toLowerCase();
+
   if (lower.endsWith(".pdf")) {
-    const result = await pdfParse(buffer);
-    return result.text;
+    try {
+      const result = await pdfParse(buffer);
+      if (result.text.trim()) return result.text;
+    } catch {
+      // fall through to raw text
+    }
+    // some PDFs are image-only or malformed — return empty so AI can flag it
+    return "";
   }
+
   if (lower.endsWith(".docx") || lower.endsWith(".doc")) {
-    const result = await mammoth.extractRawText({ buffer });
-    return result.value;
+    try {
+      const result = await mammoth.extractRawText({ buffer });
+      if (result.value.trim()) return result.value;
+    } catch {
+      // fall through to raw text
+    }
+    return "";
   }
+
   return buffer.toString("utf-8");
 }
 
@@ -42,46 +56,62 @@ interface ResumeParseResult {
   technologies: string[];
 }
 
-async function parseResumeWithAI(text: string): Promise<ResumeParseResult> {
-  const prompt = `You are a resume parser. Extract information from the resume text below and return ONLY a valid JSON object — no markdown, no explanation.
-
-Extract exactly what is present in the resume. If a section doesn't exist (e.g. no certifications), return an empty array for it. Do not invent or hallucinate information that isn't in the resume.
-
-Return this JSON shape:
-{
-  "summary": "2-3 sentence professional summary based on the resume content",
-  "skills": ["skill1", "skill2", ...],
-  "experience": <total years of experience as a number, estimate from dates>,
-  "education": ["Degree - Institution - Year", ...],
-  "certifications": ["Certification name", ...],
-  "projects": ["Project name - brief description", ...],
-  "technologies": ["tech1", "tech2", ...]
+function extractJsonFromText(text: string): Partial<ResumeParseResult> | null {
+  // Strip markdown code fences
+  const stripped = text.replace(/```(?:json)?/gi, "").trim();
+  // Find the outermost JSON object
+  const start = stripped.indexOf("{");
+  const end = stripped.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    return JSON.parse(stripped.slice(start, end + 1)) as Partial<ResumeParseResult>;
+  } catch {
+    return null;
+  }
 }
 
-Resume text:
-${text.slice(0, 8000)}`;
+async function parseResumeWithAI(text: string): Promise<ResumeParseResult> {
+  const systemPrompt = `You are a resume parser. You MUST respond with ONLY a raw JSON object — no markdown, no code fences, no explanation, no extra text. Just the JSON.`;
+
+  const userPrompt = `Extract resume information and return ONLY this JSON (no other text):
+{"summary":"...","skills":[],"experience":0,"education":[],"certifications":[],"projects":[],"technologies":[]}
+
+Rules:
+- summary: 2-3 sentence professional summary based only on what's in the resume
+- skills: technical skills listed or implied in the resume
+- experience: total years of professional experience as a number (estimate from dates if needed, use 0 if unknown)
+- education: each entry as "Degree - Institution - Year"
+- certifications: only if explicitly mentioned, empty array if none
+- projects: only if explicitly mentioned, each as "Name - brief description", empty array if none
+- technologies: tools and technologies mentioned
+
+Resume:
+${text.slice(0, 7000)}`;
 
   const response = await openai.chat.completions.create({
     model: "gpt-5-mini",
-    max_completion_tokens: 1500,
-    messages: [{ role: "user", content: prompt }],
+    max_completion_tokens: 2000,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
   });
 
-  const content = response.choices[0]?.message?.content ?? "{}";
+  const content = response.choices[0]?.message?.content ?? "";
+  const parsed = extractJsonFromText(content);
 
-  const jsonMatch = content.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error("No JSON in AI response");
-
-  const parsed = JSON.parse(jsonMatch[0]) as Partial<ResumeParseResult>;
+  if (!parsed) {
+    throw new Error(`Failed to parse AI response as JSON. Raw: ${content.slice(0, 300)}`);
+  }
 
   return {
-    summary: parsed.summary ?? "",
-    skills: Array.isArray(parsed.skills) ? parsed.skills : [],
+    summary: typeof parsed.summary === "string" ? parsed.summary : "",
+    skills: Array.isArray(parsed.skills) ? parsed.skills.filter(Boolean) : [],
     experience: typeof parsed.experience === "number" ? parsed.experience : 0,
-    education: Array.isArray(parsed.education) ? parsed.education : [],
-    certifications: Array.isArray(parsed.certifications) ? parsed.certifications : [],
-    projects: Array.isArray(parsed.projects) ? parsed.projects : [],
-    technologies: Array.isArray(parsed.technologies) ? parsed.technologies : [],
+    education: Array.isArray(parsed.education) ? parsed.education.filter(Boolean) : [],
+    certifications: Array.isArray(parsed.certifications) ? parsed.certifications.filter(Boolean) : [],
+    projects: Array.isArray(parsed.projects) ? parsed.projects.filter(Boolean) : [],
+    technologies: Array.isArray(parsed.technologies) ? parsed.technologies.filter(Boolean) : [],
   };
 }
 

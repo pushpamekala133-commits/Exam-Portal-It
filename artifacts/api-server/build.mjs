@@ -29,6 +29,9 @@ async function buildAll() {
     // - use path traversal to read files (e.g. @google-cloud/secret-manager loads sibling .proto files)
     external: [
       "*.node",
+      "mammoth",
+      "pdf-parse",
+      "pdf-parse/lib/pdf-parse.js",
       "sharp",
       "better-sqlite3",
       "sqlite3",
