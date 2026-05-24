@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import {
-  useListJobs, useCreateAssessment, useGenerateQuestions, getListAssessmentsQueryKey
+  useListJobs, useCreateAssessment, useGenerateQuestions, useGetCandidate, getListAssessmentsQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -76,6 +76,7 @@ export default function InterviewSelect() {
   const { toast } = useToast();
 
   const { data: jobs } = useListJobs();
+  const { data: candidate } = useGetCandidate(DEMO_CANDIDATE_ID);
   const createAssessment = useCreateAssessment();
   const generateQuestions = useGenerateQuestions();
 
@@ -102,7 +103,7 @@ export default function InterviewSelect() {
             {
               data: {
                 assessmentId: assessment.id,
-                skills: ["JavaScript", "React.js", "Node.js", "SQL", "Python"],
+                skills: (candidate?.skills as string[] | undefined) ?? [],
                 roundType: selected as "technical" | "aptitude" | "coding" | "hr",
                 count: 10,
                 difficulty: "mixed",
