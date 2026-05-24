@@ -158,9 +158,17 @@ router.post("/assessments/:id/submit", async (req, res) => {
   const score = total > 0 ? Math.round((correct / total) * 100) : 0;
   const grade = score >= 90 ? "A+" : score >= 80 ? "A" : score >= 70 ? "B" : score >= 60 ? "C" : "D";
 
+  const skillAnalysisData = Object.entries(skillScores).map(([skill, data]) => ({
+    skill,
+    correct: data.correct,
+    total: data.total,
+    score: data.correct * 10,
+    maxScore: data.total * 10,
+  }));
+
   await db
     .update(assessmentsTable)
-    .set({ score, status: "completed", completedAt: new Date() })
+    .set({ score, status: "completed", completedAt: new Date(), skillAnalysis: skillAnalysisData })
     .where(eq(assessmentsTable.id, params.data.id));
 
   const [assessment] = await db.select().from(assessmentsTable).where(eq(assessmentsTable.id, params.data.id));
@@ -214,11 +222,51 @@ router.get("/assessments/:id/result", async (req, res) => {
   const correct = total > 0 ? Math.round((score / 100) * total) : 0;
   const grade = score >= 90 ? "A+" : score >= 80 ? "A" : score >= 70 ? "B" : score >= 60 ? "C" : "D";
 
-  const topicGroups: Record<string, number> = {};
-  for (const q of questions) {
-    const topic = q.topic ?? "General";
-    topicGroups[topic] = (topicGroups[topic] ?? 0) + 1;
+  // Use stored per-topic skill analysis if available (saved on submit)
+  type SkillRow = { skill: string; score: number; maxScore: number };
+  let skillAnalysis: SkillRow[];
+  if (Array.isArray(assessment.skillAnalysis) && assessment.skillAnalysis.length > 0) {
+    skillAnalysis = (assessment.skillAnalysis as SkillRow[]).map((s) => ({
+      skill: s.skill,
+      score: s.score,
+      maxScore: s.maxScore,
+    }));
+  } else {
+    // Fallback for assessments submitted before this fix: show topics with 0 correct
+    const topicGroups: Record<string, number> = {};
+    for (const q of questions) {
+      const topic = q.topic ?? "General";
+      topicGroups[topic] = (topicGroups[topic] ?? 0) + 1;
+    }
+    skillAnalysis = Object.entries(topicGroups).map(([skill, count]) => ({
+      skill,
+      score: 0,
+      maxScore: count * 10,
+    }));
   }
+
+  // Build score-aware recommendations
+  const weakSkills = skillAnalysis.filter((s) => s.maxScore > 0 && s.score / s.maxScore < 0.5).map((s) => s.skill);
+  const strongSkills = skillAnalysis.filter((s) => s.maxScore > 0 && s.score / s.maxScore >= 0.8).map((s) => s.skill);
+
+  const recommendations =
+    score >= 80
+      ? [
+          strongSkills.length > 0 ? `Strong performance in ${strongSkills.slice(0, 2).join(" and ")}` : "Excellent overall performance",
+          "Ready for senior-level responsibilities",
+          "Consider exploring system design and architecture topics",
+        ]
+      : score >= 60
+      ? [
+          weakSkills.length > 0 ? `Focus on improving ${weakSkills.slice(0, 2).join(" and ")}` : "Strengthen advanced concepts",
+          "Practice more real-world problem-solving scenarios",
+          "Review edge cases and best practices",
+        ]
+      : [
+          weakSkills.length > 0 ? `Start by reviewing ${weakSkills.slice(0, 2).join(" and ")} fundamentals` : "Review core fundamentals",
+          "Practice with more examples and hands-on exercises",
+          "Consider additional study resources for weak areas",
+        ];
 
   return res.json({
     assessmentId: params.data.id,
@@ -226,16 +274,8 @@ router.get("/assessments/:id/result", async (req, res) => {
     totalQuestions: total,
     correctAnswers: correct,
     grade,
-    skillAnalysis: Object.entries(topicGroups).map(([skill, count]) => ({
-      skill,
-      score: Math.round(score * count / 10),
-      maxScore: count * 10,
-    })),
-    recommendations: score < 60
-      ? ["Review core fundamentals", "Practice more problems", "Focus on weak areas"]
-      : score < 80
-      ? ["Strengthen advanced concepts", "Study system design", "Work on speed"]
-      : ["Excellent work!", "Ready for senior positions", "Strong candidate"],
+    skillAnalysis,
+    recommendations,
     completedAt: toISO(assessment.completedAt),
     timeSpent: null,
   });
