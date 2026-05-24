@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { candidatesTable, activityTable } from "@workspace/db";
-import { eq, ilike, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { broadcast } from "../notifications";
 import {
   ListCandidatesQueryParams,
@@ -13,8 +13,77 @@ import {
   UploadResumeParams,
   UploadResumeBody,
 } from "@workspace/api-zod";
+import { openai } from "@workspace/integrations-openai-ai-server";
+import mammoth from "mammoth";
+import pdfParse from "pdf-parse/lib/pdf-parse.js";
 
 const router = Router();
+
+async function extractTextFromFile(fileName: string, buffer: Buffer): Promise<string> {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".pdf")) {
+    const result = await pdfParse(buffer);
+    return result.text;
+  }
+  if (lower.endsWith(".docx") || lower.endsWith(".doc")) {
+    const result = await mammoth.extractRawText({ buffer });
+    return result.value;
+  }
+  return buffer.toString("utf-8");
+}
+
+interface ResumeParseResult {
+  summary: string;
+  skills: string[];
+  experience: number;
+  education: string[];
+  certifications: string[];
+  projects: string[];
+  technologies: string[];
+}
+
+async function parseResumeWithAI(text: string): Promise<ResumeParseResult> {
+  const prompt = `You are a resume parser. Extract information from the resume text below and return ONLY a valid JSON object — no markdown, no explanation.
+
+Extract exactly what is present in the resume. If a section doesn't exist (e.g. no certifications), return an empty array for it. Do not invent or hallucinate information that isn't in the resume.
+
+Return this JSON shape:
+{
+  "summary": "2-3 sentence professional summary based on the resume content",
+  "skills": ["skill1", "skill2", ...],
+  "experience": <total years of experience as a number, estimate from dates>,
+  "education": ["Degree - Institution - Year", ...],
+  "certifications": ["Certification name", ...],
+  "projects": ["Project name - brief description", ...],
+  "technologies": ["tech1", "tech2", ...]
+}
+
+Resume text:
+${text.slice(0, 8000)}`;
+
+  const response = await openai.chat.completions.create({
+    model: "gpt-5-mini",
+    max_completion_tokens: 1500,
+    messages: [{ role: "user", content: prompt }],
+  });
+
+  const content = response.choices[0]?.message?.content ?? "{}";
+
+  const jsonMatch = content.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error("No JSON in AI response");
+
+  const parsed = JSON.parse(jsonMatch[0]) as Partial<ResumeParseResult>;
+
+  return {
+    summary: parsed.summary ?? "",
+    skills: Array.isArray(parsed.skills) ? parsed.skills : [],
+    experience: typeof parsed.experience === "number" ? parsed.experience : 0,
+    education: Array.isArray(parsed.education) ? parsed.education : [],
+    certifications: Array.isArray(parsed.certifications) ? parsed.certifications : [],
+    projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+    technologies: Array.isArray(parsed.technologies) ? parsed.technologies : [],
+  };
+}
 
 router.get("/candidates", async (req, res) => {
   const query = ListCandidatesQueryParams.safeParse(req.query);
@@ -117,29 +186,34 @@ router.post("/candidates/:id/resume", async (req, res) => {
   const body = UploadResumeBody.safeParse(req.body);
   if (!params.success || !body.success) return res.status(400).json({ error: "Invalid input" });
 
-  const skillSets: Record<string, string[]> = {
-    ".js": ["JavaScript", "Node.js", "React.js"],
-    ".ts": ["TypeScript", "Node.js", "React.js"],
-    ".py": ["Python", "Django", "FastAPI"],
-    ".java": ["Java", "Spring Boot", "Maven"],
-  };
+  const buffer = Buffer.from(body.data.fileContent, "base64");
 
-  const ext = body.data.fileName.toLowerCase().match(/\.[a-z]+$/)?.[0] ?? ".js";
-  const detectedSkills = skillSets[ext] ?? ["JavaScript", "React.js", "Node.js", "PostgreSQL", "REST APIs"];
+  let resumeText: string;
+  try {
+    resumeText = await extractTextFromFile(body.data.fileName, buffer);
+  } catch (err) {
+    req.log.error({ err }, "Failed to extract text from resume");
+    return res.status(422).json({ error: "Could not read file contents. Please upload a valid PDF or DOCX." });
+  }
 
-  const allSkills = [
-    "JavaScript", "TypeScript", "React.js", "Node.js", "Python",
-    "SQL", "PostgreSQL", "REST APIs", "Git", "Docker",
-  ];
+  if (!resumeText.trim()) {
+    return res.status(422).json({ error: "Resume appears to be empty or unreadable." });
+  }
 
-  const skills = [...new Set([...detectedSkills, ...allSkills.slice(0, 5)])];
+  let parsed: ResumeParseResult;
+  try {
+    parsed = await parseResumeWithAI(resumeText);
+  } catch (err) {
+    req.log.error({ err }, "AI resume parsing failed");
+    return res.status(500).json({ error: "AI parsing failed. Please try again." });
+  }
 
   await db
     .update(candidatesTable)
     .set({
-      skills,
+      skills: parsed.skills.length > 0 ? parsed.skills : parsed.technologies,
       resumeUrl: `/resumes/${body.data.fileName}`,
-      experience: 3,
+      experience: parsed.experience,
       status: "active",
     })
     .where(eq(candidatesTable.id, params.data.id));
@@ -150,15 +224,7 @@ router.post("/candidates/:id/resume", async (req, res) => {
     candidateName: null,
   });
 
-  return res.json({
-    skills,
-    experience: 3,
-    education: ["B.Tech Computer Science - 2021"],
-    certifications: ["AWS Certified Developer", "Google Cloud Associate"],
-    projects: ["E-commerce Platform", "REST API Service", "Data Pipeline"],
-    technologies: skills,
-    summary: `Experienced software developer with ${3} years of experience in ${skills.slice(0, 3).join(", ")} and more.`,
-  });
+  return res.json(parsed);
 });
 
 export default router;
