@@ -10,10 +10,15 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex flex-col bg-background selection:bg-primary/20">
       <header className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-bold text-xl tracking-tight text-primary">
-            <MonitorPlay className="w-6 h-6" />
-            JobWay
-          </Link>
+          <div className="flex items-center gap-4">
+            <a href="http://localhost:3000" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
+              ← ExamPortal
+            </a>
+            <Link href="/" className="flex items-center gap-2 font-bold text-xl tracking-tight text-primary">
+              <MonitorPlay className="w-6 h-6" />
+              JobWay
+            </Link>
+          </div>
           
           <nav className="hidden md:flex items-center gap-8">
             <Link href="/features" className={`text-sm font-medium transition-colors hover:text-primary ${location === '/features' ? 'text-primary' : 'text-muted-foreground'}`}>
