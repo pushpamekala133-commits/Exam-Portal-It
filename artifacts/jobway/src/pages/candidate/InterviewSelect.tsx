@@ -12,7 +12,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Code2, Brain, Cpu, Users, ArrowRight, Clock, BookOpen, CheckCircle } from "lucide-react";
+import { Code2, Brain, Cpu, Users, ArrowRight, Clock, BookOpen, CheckCircle, AlertTriangle, Zap } from "lucide-react";
 
 const DEMO_CANDIDATE_ID = 1;
 
@@ -24,8 +24,8 @@ const rounds = [
     color: "text-blue-500",
     bg: "bg-blue-500/10",
     border: "border-blue-200",
-    desc: "MCQs, scenario-based questions, and subjective technical questions based on your resume skills.",
-    duration: "60 min",
+    desc: "MCQs, scenario-based, and subjective questions personalized to your resume skills.",
+    duration: 60,
     questions: "10-15",
     difficulty: "Medium-Hard",
   },
@@ -36,8 +36,8 @@ const rounds = [
     color: "text-purple-500",
     bg: "bg-purple-500/10",
     border: "border-purple-200",
-    desc: "Logical reasoning, quantitative aptitude, verbal ability, and problem-solving questions.",
-    duration: "45 min",
+    desc: "Logical reasoning, quantitative aptitude, verbal ability, and problem-solving.",
+    duration: 45,
     questions: "8-12",
     difficulty: "Easy-Medium",
   },
@@ -48,8 +48,8 @@ const rounds = [
     color: "text-emerald-500",
     bg: "bg-emerald-500/10",
     border: "border-emerald-200",
-    desc: "Real coding problems covering data structures, algorithms, and implementation challenges.",
-    duration: "90 min",
+    desc: "Real coding problems in your programming languages covering DSA and implementation.",
+    duration: 90,
     questions: "3-5",
     difficulty: "Medium-Hard",
   },
@@ -60,8 +60,8 @@ const rounds = [
     color: "text-amber-500",
     bg: "bg-amber-500/10",
     border: "border-amber-200",
-    desc: "Behavioral and situational questions to assess communication, culture fit, and soft skills.",
-    duration: "30 min",
+    desc: "Behavioral and situational questions to assess communication and culture fit.",
+    duration: 30,
     questions: "6-10",
     difficulty: "Easy",
   },
@@ -80,13 +80,21 @@ export default function InterviewSelect() {
   const createAssessment = useCreateAssessment();
   const generateQuestions = useGenerateQuestions();
 
+  const candidateSkills = (candidate?.skills as string[] | undefined) ?? [];
+  const hasResume = !!(candidate?.resumeUrl) || candidateSkills.length > 0;
+
   const handleStart = async () => {
     if (!selected || !jobId) {
       toast({ title: "Please select a job role and round type", variant: "destructive" });
       return;
     }
+    if (!hasResume) {
+      toast({ title: "Please upload your resume first", description: "Go to the Resume page to upload and analyze your resume.", variant: "destructive" });
+      return;
+    }
 
     setLoading(true);
+    const roundDuration = rounds.find((r) => r.id === selected)?.duration ?? 60;
 
     createAssessment.mutate(
       {
@@ -94,7 +102,7 @@ export default function InterviewSelect() {
           candidateId: DEMO_CANDIDATE_ID,
           jobId: Number(jobId),
           roundType: selected as "technical" | "aptitude" | "coding" | "hr",
-          duration: rounds.find((r) => r.id === selected)?.duration === "90 min" ? 90 : selected === "technical" ? 60 : selected === "aptitude" ? 45 : 30,
+          duration: roundDuration,
         },
       },
       {
@@ -103,7 +111,7 @@ export default function InterviewSelect() {
             {
               data: {
                 assessmentId: assessment.id,
-                skills: (candidate?.skills as string[] | undefined) ?? [],
+                skills: candidateSkills,
                 roundType: selected as "technical" | "aptitude" | "coding" | "hr",
                 count: 10,
                 difficulty: "mixed",
@@ -132,13 +140,37 @@ export default function InterviewSelect() {
 
   return (
     <CandidateLayout>
-      <div className="max-w-3xl mx-auto space-y-8">
+      <div className="max-w-3xl mx-auto space-y-7">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Select Assessment Type</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Choose the type of interview round and the job role you're applying for.
+            Choose the round type and job role. Questions will be personalized to your resume.
           </p>
         </div>
+
+        {/* Resume Status */}
+        {hasResume ? (
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-green-50 border border-green-200">
+            <Zap className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-green-800">Resume profile loaded</p>
+              <p className="text-xs text-green-600 mt-0.5">
+                Questions will be generated from your skills: <strong>{candidateSkills.slice(0, 5).join(", ")}{candidateSkills.length > 5 ? ` +${candidateSkills.length - 5} more` : ""}</strong>
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-amber-800">Resume not uploaded</p>
+              <p className="text-xs text-amber-600 mt-0.5">Upload your resume first to get personalized questions.</p>
+            </div>
+            <Button size="sm" variant="outline" className="border-amber-300 text-amber-700 hover:bg-amber-100" onClick={() => navigate("/candidate/resume")}>
+              Upload Resume
+            </Button>
+          </div>
+        )}
 
         {/* Job Selection */}
         <div className="space-y-2">
@@ -160,12 +192,7 @@ export default function InterviewSelect() {
           <Label className="text-sm font-semibold">Interview Round</Label>
           <div className="grid md:grid-cols-2 gap-4">
             {rounds.map((round, i) => (
-              <motion.div
-                key={round.id}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.07 }}
-              >
+              <motion.div key={round.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
                 <Card
                   className={`cursor-pointer transition-all duration-200 ${
                     selected === round.id
@@ -179,15 +206,13 @@ export default function InterviewSelect() {
                       <div className={`w-10 h-10 rounded-lg ${round.bg} flex items-center justify-center`}>
                         <round.icon className={`w-5 h-5 ${round.color}`} />
                       </div>
-                      {selected === round.id && (
-                        <CheckCircle className="w-5 h-5 text-primary" />
-                      )}
+                      {selected === round.id && <CheckCircle className="w-5 h-5 text-primary" />}
                     </div>
                     <h3 className="font-semibold mb-1">{round.label}</h3>
                     <p className="text-xs text-muted-foreground mb-3 leading-relaxed">{round.desc}</p>
                     <div className="flex flex-wrap gap-2">
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Clock className="w-3 h-3" /> {round.duration}
+                        <Clock className="w-3 h-3" /> {round.duration} min
                       </div>
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <BookOpen className="w-3 h-3" /> {round.questions} questions
@@ -201,7 +226,7 @@ export default function InterviewSelect() {
           </div>
         </div>
 
-        {/* What to expect */}
+        {/* Pre-assessment checklist */}
         {selected && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <Card className="bg-muted/40">
@@ -211,9 +236,9 @@ export default function InterviewSelect() {
                   {[
                     "Ensure you have a stable internet connection",
                     "The exam will go fullscreen — avoid switching tabs",
-                    "Your webcam may be monitored for proctoring",
                     "Answers are auto-saved every 30 seconds",
                     "You cannot pause the exam once started",
+                    "Questions are personalized to your resume skills",
                   ].map((item, i) => (
                     <li key={i} className="flex items-center gap-2 text-sm text-muted-foreground">
                       <CheckCircle className="w-3.5 h-3.5 text-primary shrink-0" />
@@ -228,11 +253,11 @@ export default function InterviewSelect() {
 
         <Button
           onClick={handleStart}
-          disabled={!selected || !jobId || loading}
+          disabled={!selected || !jobId || loading || !hasResume}
           className="gap-2 px-8 h-11"
           size="lg"
         >
-          {loading ? "Generating Questions..." : "Start Assessment"}
+          {loading ? "Generating Personalized Questions..." : "Start Assessment"}
           <ArrowRight className="w-4 h-4" />
         </Button>
       </div>

@@ -44,33 +44,34 @@ async function generateQuestionsWithAI(
       ? "Mix difficulties: roughly 30% easy, 50% medium, 20% hard."
       : `All questions should be ${difficulty} difficulty.`;
 
-  const roundInstructions: Record<string, string> = {
-    technical: `Generate technical interview questions for a ${jobTitle} role. Focus on:
-- Core technical skills listed in the job requirements
-- Problem-solving and architectural thinking
-- Technologies and tools relevant to the role
-- Mix of MCQ (60%) and subjective/scenario questions (40%)
-- MCQ must have exactly 4 options with one correct answer`,
+  const skillsList = candidateSkills.slice(0, 15).join(", ");
 
-    aptitude: `Generate aptitude and reasoning questions for a ${jobTitle} candidate. Focus on:
+  const roundInstructions: Record<string, string> = {
+    technical: `Generate a personalized technical assessment for a candidate applying for ${jobTitle}.
+The candidate's skills are: ${skillsList}
+Focus ONLY on the candidate's actual skills listed above. Do NOT generate generic questions.
+- Core concepts from the candidate's specific technologies
+- Problem-solving scenarios using their tech stack
+- Architecture and design questions relevant to their skills
+- Mix: 60% MCQ (4 options, 1 correct) and 40% scenario/subjective questions`,
+
+    aptitude: `Generate aptitude and reasoning questions for a ${jobTitle} candidate.
 - Logical reasoning and pattern recognition
 - Quantitative aptitude (arithmetic, algebra, ratios, percentages)
 - Verbal ability and comprehension
-- Analytical problem-solving
 - All MCQ with exactly 4 options and one correct answer`,
 
-    coding: `Generate coding challenge questions for a ${jobTitle} role. Focus on:
-- Data structures and algorithms relevant to the role
-- Implementation tasks using skills from the job requirements
-- Real-world coding scenarios the role would encounter
-- All questions should be "coding" type with clear problem statements and examples
-- No MCQ — only open-ended coding problems`,
+    coding: `Generate coding challenges for a candidate with these skills: ${skillsList}
+- Use the candidate's actual programming languages and frameworks
+- Data structures and algorithms relevant to their stack
+- Real-world implementation tasks they would face in the ${jobTitle} role
+- All open-ended coding problems (no MCQ)`,
 
-    hr: `Generate HR and behavioral interview questions for a ${jobTitle} candidate. Focus on:
+    hr: `Generate HR and behavioral questions for a ${jobTitle} candidate.
 - Situational and behavioral questions (STAR method)
-- Role-specific soft skills and culture fit
-- Career motivation and goals relevant to the role
-- Mix of subjective questions (80%) and a few MCQ scenario questions (20%)`,
+- Questions about their technical background: ${skillsList}
+- Career motivation and goals
+- 80% subjective, 20% scenario MCQ`,
   };
 
   const instruction = roundInstructions[roundType] ?? roundInstructions.technical;
@@ -80,32 +81,32 @@ async function generateQuestionsWithAI(
   const userPrompt = `${instruction}
 
 Job Title: ${jobTitle}
-Job Description: ${jobDescription.slice(0, 500)}
-Key Requirements: ${requirements.slice(0, 8).join(", ")}
-Candidate Skills: ${candidateSkills.slice(0, 10).join(", ")}
+Job Description: ${jobDescription.slice(0, 400)}
+Candidate Skills: ${skillsList}
 
 Generate exactly ${count} questions. ${difficultyInstruction}
 
-Return ONLY this JSON array (no other text):
+IMPORTANT: Every question MUST be directly related to the candidate's specific skills (${skillsList}). Do NOT generate generic unrelated questions.
+
+Return ONLY this JSON array:
 [
   {
     "type": "mcq" | "subjective" | "coding" | "scenario",
     "questionText": "The full question text",
     "options": ["A", "B", "C", "D"],
-    "correctAnswer": "The exact text of the correct option (for MCQ only)",
+    "correctAnswer": "The exact text of the correct option (MCQ only)",
     "difficulty": "easy" | "medium" | "hard",
-    "topic": "The specific skill or topic this question tests (e.g. 'React Hooks', 'System Design', 'SQL Joins')"
+    "topic": "Specific skill/topic this tests (e.g. 'Python Lists', 'React Hooks', 'SQL Joins')"
   }
 ]
 
 Rules:
-- MCQ must always have "options" (exactly 4) and "correctAnswer" matching one option exactly
-- Non-MCQ questions must NOT include "options" or "correctAnswer"
-- Every question must be specific to the ${jobTitle} role — no generic questions
-- Topics must reflect the actual job requirements and candidate skills`;
+- MCQ must have exactly 4 options and correctAnswer matching one option exactly
+- Non-MCQ must NOT include options or correctAnswer
+- Topics must be from the candidate's actual skills: ${skillsList}`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5-mini",
+    model: "gpt-4o-mini",
     max_completion_tokens: 4000,
     messages: [
       { role: "system", content: systemPrompt },
@@ -123,7 +124,6 @@ router.post("/questions/generate", async (req, res) => {
 
   const { assessmentId, skills, roundType, count, difficulty } = body.data;
 
-  // Look up assessment → job and candidate
   const [assessment] = await db.select().from(assessmentsTable).where(eq(assessmentsTable.id, assessmentId));
   if (!assessment) return res.status(404).json({ error: "Assessment not found" });
 

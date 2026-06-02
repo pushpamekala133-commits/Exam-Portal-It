@@ -25,7 +25,14 @@ export default function CandidateDashboard() {
   const { data: assessments, isLoading: assLoading } = useListAssessments({ candidateId: DEMO_CANDIDATE_ID });
   const { data: stats, isLoading: statsLoading } = useGetCandidateStats(DEMO_CANDIDATE_ID);
   const { data: candidates } = useListCandidates();
-  const candidate = candidates?.find((c) => c.id === DEMO_CANDIDATE_ID);
+  const candidatesArray = Array.isArray(candidates) ? candidates : [];
+  const assessmentsArray = Array.isArray(assessments)
+    ? assessments
+    : assessments && typeof assessments === "object" && Array.isArray((assessments as any).data)
+    ? (assessments as any).data
+    : [];
+  const candidate = candidatesArray.find((c) => c.id === DEMO_CANDIDATE_ID);
+  const completedAssessment = assessmentsArray.find((a) => a.status === "completed");
 
   return (
     <CandidateLayout>
@@ -127,8 +134,8 @@ export default function CandidateDashboard() {
                     Start a New Assessment
                   </Button>
                 </Link>
-                {assessments?.find((a) => a.status === "completed") && (
-                  <Link href={`/candidate/results/${assessments.find((a) => a.status === "completed")!.id}`}>
+                {completedAssessment && (
+                  <Link href={`/candidate/results/${completedAssessment.id}`}>
                     <Button variant="outline" className="w-full justify-start gap-3 h-11">
                       <div className="w-7 h-7 rounded-md bg-green-500/10 flex items-center justify-center">
                         <Award className="w-4 h-4 text-green-500" />
@@ -160,7 +167,7 @@ export default function CandidateDashboard() {
                 <div className="p-6 space-y-3">
                   {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
                 </div>
-              ) : (assessments ?? []).length === 0 ? (
+              ) : assessmentsArray.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <ClipboardList className="w-10 h-10 mx-auto mb-3 opacity-20" />
                   <p className="text-sm mb-3">No assessments yet</p>
@@ -170,7 +177,7 @@ export default function CandidateDashboard() {
                 </div>
               ) : (
                 <div className="divide-y divide-border">
-                  {(assessments ?? []).map((a) => (
+                  {assessmentsArray.map((a) => (
                     <div key={a.id} className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors">
                       <div className="flex items-center gap-3">
                         <div className={`w-2 h-2 rounded-full ${a.status === "completed" ? "bg-green-500" : a.status === "in_progress" ? "bg-blue-500 animate-pulse" : "bg-yellow-500"}`} />

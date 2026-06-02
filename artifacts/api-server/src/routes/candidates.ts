@@ -15,7 +15,6 @@ import {
 } from "@workspace/api-zod";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import mammoth from "mammoth";
-import pdfParse from "pdf-parse/lib/pdf-parse.js";
 
 const router = Router();
 
@@ -24,12 +23,12 @@ async function extractTextFromFile(fileName: string, buffer: Buffer): Promise<st
 
   if (lower.endsWith(".pdf")) {
     try {
+      const { default: pdfParse } = await import("pdf-parse");
       const result = await pdfParse(buffer);
       if (result.text.trim()) return result.text;
     } catch {
-      // fall through to raw text
+      // fall through
     }
-    // some PDFs are image-only or malformed — return empty so AI can flag it
     return "";
   }
 
@@ -38,12 +37,28 @@ async function extractTextFromFile(fileName: string, buffer: Buffer): Promise<st
       const result = await mammoth.extractRawText({ buffer });
       if (result.value.trim()) return result.value;
     } catch {
-      // fall through to raw text
+      // fall through
     }
     return "";
   }
 
   return buffer.toString("utf-8");
+}
+
+// Remove junk lines that appear at the top of poorly formatted resumes
+function cleanResumeText(text: string): string {
+  const junkPatterns = [
+    /paste your photograph here/i,
+    /^photo$/i,
+    /^photograph$/i,
+    /^image$/i,
+    /^\s*$/,
+  ];
+  return text
+    .split("\n")
+    .filter((line) => !junkPatterns.some((p) => p.test(line.trim())))
+    .join("\n")
+    .trim();
 }
 
 interface ResumeParseResult {
@@ -57,9 +72,7 @@ interface ResumeParseResult {
 }
 
 function extractJsonFromText(text: string): Partial<ResumeParseResult> | null {
-  // Strip markdown code fences
   const stripped = text.replace(/```(?:json)?/gi, "").trim();
-  // Find the outermost JSON object
   const start = stripped.indexOf("{");
   const end = stripped.lastIndexOf("}");
   if (start === -1 || end === -1 || end <= start) return null;
@@ -71,25 +84,27 @@ function extractJsonFromText(text: string): Partial<ResumeParseResult> | null {
 }
 
 async function parseResumeWithAI(text: string): Promise<ResumeParseResult> {
-  const systemPrompt = `You are a resume parser. You MUST respond with ONLY a raw JSON object — no markdown, no code fences, no explanation, no extra text. Just the JSON.`;
+  const cleaned = cleanResumeText(text);
 
-  const userPrompt = `Extract resume information and return ONLY this JSON (no other text):
-{"summary":"...","skills":[],"experience":0,"education":[],"certifications":[],"projects":[],"technologies":[]}
+  const systemPrompt = `You are an expert resume parser. You MUST respond with ONLY a raw JSON object — no markdown, no code fences, no explanation, no extra text. Just the JSON.`;
 
-Rules:
-- summary: 2-3 sentence professional summary based only on what's in the resume
-- skills: technical skills listed or implied in the resume
-- experience: total years of professional experience as a number (estimate from dates if needed, use 0 if unknown)
-- education: each entry as "Degree - Institution - Year"
-- certifications: only if explicitly mentioned, empty array if none
-- projects: only if explicitly mentioned, each as "Name - brief description", empty array if none
-- technologies: tools and technologies mentioned
+  const userPrompt = `You are given a resume. Extract ALL information and return ONLY valid JSON in this exact shape:
+{"summary":"","skills":[],"experience":0,"education":[],"certifications":[],"projects":[],"technologies":[]}
+
+STRICT RULES:
+- summary: Write 2-3 sentences describing this person professionally — mention their degree/field, key technical skills, and career goal. NEVER copy their name, address, phone, email, or any placeholder text like "Paste Your Photograph Here". Write it as a third-person professional bio.
+- skills: Search the ENTIRE resume text — skills section, projects section, coursework, descriptions — and list every technical skill, programming language, framework, library, tool, and soft skill you find. This array must NOT be empty if the resume mentions any technical content at all.
+- experience: Number of years of paid work experience. Use 0 for freshers/students.
+- education: Every education level found — Primary, Middle School, SSC/10th, HSC/Intermediate/12th, B.Tech/B.Sc/BCA/undergraduate, postgraduate. Format: "Level - Institution - Board/University - Year - Score".
+- certifications: Only real certification/course names. Never include the word "CERTIFICATIONS" alone as an entry.
+- projects: "Project Name - what it does"
+- technologies: All tools, platforms, software mentioned
 
 Resume:
-${text.slice(0, 7000)}`;
+${cleaned.slice(0, 8000)}`;
 
   const response = await openai.chat.completions.create({
-    model: "gpt-5-mini",
+    model: "gpt-4o-mini",
     max_completion_tokens: 2000,
     messages: [
       { role: "system", content: systemPrompt },
@@ -104,14 +119,63 @@ ${text.slice(0, 7000)}`;
     throw new Error(`Failed to parse AI response as JSON. Raw: ${content.slice(0, 300)}`);
   }
 
+  // Filter out any summary that looks like an address or placeholder
+  let summary = typeof parsed.summary === "string" ? parsed.summary : "";
+  if (/paste your photograph|^\d+[-,]|^[A-Z][a-z]+ [A-Z][a-z]+,/.test(summary)) {
+    summary = "";
+  }
+
   return {
-    summary: typeof parsed.summary === "string" ? parsed.summary : "",
+    summary,
     skills: Array.isArray(parsed.skills) ? parsed.skills.filter(Boolean) : [],
     experience: typeof parsed.experience === "number" ? parsed.experience : 0,
     education: Array.isArray(parsed.education) ? parsed.education.filter(Boolean) : [],
-    certifications: Array.isArray(parsed.certifications) ? parsed.certifications.filter(Boolean) : [],
+    certifications: Array.isArray(parsed.certifications)
+      ? parsed.certifications.filter((c) => typeof c === "string" && c.toLowerCase().trim() !== "certifications")
+      : [],
     projects: Array.isArray(parsed.projects) ? parsed.projects.filter(Boolean) : [],
     technologies: Array.isArray(parsed.technologies) ? parsed.technologies.filter(Boolean) : [],
+  };
+}
+
+function fallbackParseResume(text: string): ResumeParseResult {
+  const normalized = cleanResumeText(text).replace(/\r/g, "").trim();
+  const lines = normalized.split("\n").map((line) => line.trim()).filter(Boolean);
+
+  // Find career objective or summary section for the summary
+  const objMatch = normalized.match(/(?:objective|summary|profile)[:\s]*([^\n]{30,})/i);
+  const summary = objMatch ? objMatch[1].trim() : lines.slice(2, 4).join(" ").slice(0, 250);
+
+  const extractList = (pattern: RegExp): string[] => {
+    const match = normalized.match(pattern);
+    if (!match?.[1]) return [];
+    return match[1].split(/[,;|]/).map((item) => item.trim()).filter(Boolean).slice(0, 15);
+  };
+
+  const skills = extractList(/skills?[:\s]+([^\n]+)/i);
+  const technologies = skills.length ? skills : extractList(/technologies?[:\s]+([^\n]+)/i);
+
+  const education = [...normalized.matchAll(/(Bachelor(?:'s)?|Master(?:'s)?|MBA|Ph\.D|Associate|B\.Tech|B\.Sc|10th|12th|SSC|HSC|Intermediate|Primary|Middle).*?(?=\n|$)/gi)]
+    .map((m) => m[0].trim())
+    .slice(0, 8);
+
+  const certifications = [...normalized.matchAll(/(?:Certified|Certificate|Certification|Course)[^\n]+/gi)]
+    .map((m) => m[0].trim())
+    .filter((c) => c.toLowerCase().trim() !== "certifications")
+    .slice(0, 10);
+
+  const projects = [...normalized.matchAll(/project[s]?:\s*([^\n]+)/gi)]
+    .map((m) => m[1].trim())
+    .slice(0, 5);
+
+  return {
+    summary: summary || "Resume uploaded successfully.",
+    skills,
+    experience: 0,
+    education,
+    certifications,
+    projects,
+    technologies,
   };
 }
 
@@ -235,7 +299,7 @@ router.post("/candidates/:id/resume", async (req, res) => {
     parsed = await parseResumeWithAI(resumeText);
   } catch (err) {
     req.log.error({ err }, "AI resume parsing failed");
-    return res.status(500).json({ error: "AI parsing failed. Please try again." });
+    parsed = fallbackParseResume(resumeText);
   }
 
   await db

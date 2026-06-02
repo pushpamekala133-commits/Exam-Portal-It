@@ -29,12 +29,8 @@ export default function ResultsPage() {
   const params = useParams<{ id: string }>();
   const assessmentId = Number(params.id);
 
-  const { data: result, isLoading: resLoading } = useGetAssessmentResult(assessmentId, {
-    query: { enabled: !!assessmentId }
-  });
-  const { data: assessment } = useGetAssessment(assessmentId, {
-    query: { enabled: !!assessmentId }
-  });
+  const { data: result, isLoading: resLoading } = useGetAssessmentResult(assessmentId);
+  const { data: assessment } = useGetAssessment(assessmentId);
 
   if (resLoading) {
     return (

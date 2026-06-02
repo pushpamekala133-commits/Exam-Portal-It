@@ -26,6 +26,8 @@ export default function AdminDashboard() {
   const { data: activity, isLoading: activityLoading } = useGetRecentActivity();
   const { data: skillBreakdown, isLoading: skillLoading } = useGetSkillBreakdown();
 
+  const activityItems = Array.isArray(activity) ? activity : [];
+
   const statCards = [
     { label: "Total Candidates", value: stats?.totalCandidates ?? 0, icon: Users, color: "text-blue-500", bg: "bg-blue-500/10" },
     { label: "Active Jobs", value: stats?.totalJobs ?? 0, icon: Briefcase, color: "text-emerald-500", bg: "bg-emerald-500/10" },
@@ -183,7 +185,7 @@ export default function AdminDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-3 max-h-[220px] overflow-y-auto pr-1">
-                    {(activity ?? []).slice(0, 12).map((item) => (
+                    {activityItems.slice(0, 12).map((item) => (
                       <div key={item.id} className="flex items-start gap-3">
                         <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />
                         <div className="min-w-0">
@@ -195,7 +197,7 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                     ))}
-                    {(activity ?? []).length === 0 && (
+                    {activityItems.length === 0 && (
                       <p className="text-sm text-muted-foreground text-center py-6">No activity yet</p>
                     )}
                   </div>

@@ -29,9 +29,7 @@ export default function AssessmentPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: assessment, isLoading } = useGetAssessment(assessmentId, {
-    query: { enabled: !!assessmentId }
-  });
+  const { data: assessment, isLoading } = useGetAssessment(assessmentId);
 
   const questions = assessment?.questions ?? [];
   const totalSeconds = (assessment?.duration ?? 60) * 60;
